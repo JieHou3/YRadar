@@ -41,6 +41,19 @@ class MonitorTests(unittest.TestCase):
             self.assertFalse(monitor.run_scan(self.fetcher([], False)))
         self.assertEqual(len(database.get_currently_active_listings()), 1)
 
+    def test_partial_model_does_not_advance_misses(self):
+        from fetchers.coverage import ScanReport
+        for car in demo.DEMO_VEHICLES:
+            database.is_new_or_price_dropped(dict(car))
+        fetcher = self.fetcher([])
+        fetcher.last_scan_report = {'my': ScanReport('used', 'partial'),
+                                    'm3': ScanReport('used', 'confirmed empty')}
+        with patch.object(monitor, 'TESLA_MODELS', ('my', 'm3')), patch.object(
+                monitor, 'send_notification', return_value=True):
+            self.assertTrue(monitor.run_scan(fetcher))
+        counts = {v['model']: v['miss_count'] for v in database.get_currently_active_listings()}
+        self.assertEqual(counts, {'Model Y': 0, 'Model 3': 1})
+
     def test_disabled_model_is_never_delisted(self):
         database.is_new_or_price_dropped(dict(demo.DEMO_VEHICLES[1]))
         with patch.object(monitor, 'TESLA_MODELS', ('my',)), patch.object(monitor, 'send_notification', return_value=True):

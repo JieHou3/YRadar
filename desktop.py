@@ -171,6 +171,8 @@ def app():
     active = saved
     preview = True
     prep_process = None
+    coverage = tk.StringVar()
+    ttk.Label(listings, textvariable=coverage, foreground='#364b62', wraplength=560).pack(anchor='w', before=table_frame)
     latest = tk.StringVar()
     ttk.Label(listings, textvariable=latest, foreground='#17665e').pack(anchor='w')
     closing = False
@@ -271,6 +273,7 @@ def app():
         except ValueError as error:
             return messagebox.showerror('Search settings', str(error))
         preview = True
+        coverage.set('')
         phase.set('Offline preview')
         status.set('Fictional inventory. Change your criteria and preview again.')
         output_tabs.select(listings)
@@ -300,6 +303,7 @@ def app():
         except (ValueError, OSError) as error:
             return messagebox.showerror('Cannot start monitoring', str(error))
         active, preview = search, False
+        coverage.set('Waiting for first scan')
         def collect(child):
             with child.stdout:
                 for line in child.stdout:
@@ -383,6 +387,12 @@ def app():
                 log.delete('1.0', '51.0')
             log.see('end')
             log.configure(state='disabled')
+            if 'scan start...' in item:
+                coverage.set('Scanning inventory...')
+            if 'fetch error:' in item or 'process error:' in item:
+                coverage.set('Scan incomplete. Showing last observations.')
+            if item.startswith('[coverage] '):
+                coverage.set(item.removeprefix('[coverage] ').replace('my: ', 'Model Y: ').replace('m3: ', 'Model 3: '))
             if '[notify]' in item:
                 latest.set('Latest alert  ·  ' + item.partition('[notify]')[2].strip())
             if ('[notify]' in item or '[alert]' in item or item.startswith('[new inventory]')

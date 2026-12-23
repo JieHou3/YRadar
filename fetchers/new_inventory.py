@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from config import TESLA_MODELS, TESLA_ZIP
 from fetchers.base_fetcher import BaseFetcher
+from fetchers.coverage import ScanReport
 from vin_hw import VIN_RE, model_year_from_vin
 
 
@@ -104,6 +105,7 @@ def parse_snapshot(payload, model, zip_code):
 class NewInventoryFetcher(BaseFetcher):
     def __init__(self):
         self.last_fail_reason = None
+        self.last_scan_report = {}
 
     def fetch(self):
         self.last_fail_reason = None
@@ -112,6 +114,7 @@ class NewInventoryFetcher(BaseFetcher):
     async def _fetch(self):
         from playwright.async_api import async_playwright
 
+        self.last_scan_report = {model: ScanReport('new') for model in TESLA_MODELS}
         vehicles = []
         async with async_playwright() as playwright:
             try:
@@ -141,6 +144,12 @@ class NewInventoryFetcher(BaseFetcher):
                         self.last_fail_reason = f'{MODELS[model]}: {error if type(error) is ValueError else type(error).__name__}'
                         print(f'[new inventory] {self.last_fail_reason}.')
                         return vehicles, False
+                    report = self.last_scan_report[model]
+                    report.expected = total
+                    report.observed.update(row['vin'] for row in rows)
+                    if len(report.observed) < total:
+                        report.limits.add('partial')
+                    report.finish()
                     vehicles.extend(rows)
                     if total == 0:
                         print(f'[new inventory] {MODELS[model]}: Tesla reported zero listings for ZIP {TESLA_ZIP}.')

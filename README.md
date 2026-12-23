@@ -32,6 +32,8 @@ For live inventory, open **Location & alerts**, enter your US ZIP and state, and
 
 The desktop uses one budget across models and trims. In transport-inclusive mode, listings with an unknown fee are provisional and can be hidden. Each distinct search keeps its own local history and pending alerts under `.yradar-local/`. Outside the example ZIP, enter both origin coordinates to enable distance-based estimates. Live scans need system Chrome. On Linux the desktop also needs Tkinter (often packaged as `python3-tk`).
 
+**Scan coverage** appears above the table for each model. A partial response, budget cutoff or unknown total can still yield new matches. YRadar preserves the last observations for missing vehicles in those cases. Confirmed empty means Tesla explicitly returned zero for that search. A list with no matches can also mean your filters excluded all observed cars.
+
 ### New & Demo (experimental)
 
 In **Criteria**, select **New & Demo (experimental)** and set a cash-price budget. Turn off the clean-history and transport-budget filters if selected. **Preview with sample cars** works offline. To watch for listings and price drops, enter your US ZIP in **Location & alerts** and click **Start live monitoring**. Alerts appear in the window and can also go to Telegram. Year and mileage filters apply to values Tesla supplies.

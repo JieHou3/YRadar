@@ -283,10 +283,18 @@ def run_scan(fetcher, on_fetch_done=None):
                 f"redirected/unavailable {len(confirmed_sold)} | skip-miss {len(skip_miss_vins)}"
             )
 
-        # Disabled models must never be marked unavailable by this scan.
+        reports = getattr(fetcher, 'last_scan_report', None)
+        if not isinstance(reports, dict):
+            reports = {}
+        if reports:
+            coverage = ' | '.join(f'{code}: {report.summary()}' for code, report in reports.items())
+            print(f'[coverage] {coverage}')
+
+        # Only a complete search for this model can advance missing counters.
         for row in get_currently_active_listings():
             code = row.get('model_code') or {'Model Y': 'my', 'Model 3': 'm3'}.get(row.get('model'))
-            if code not in TESLA_MODELS:
+            report = reports.get(code)
+            if code not in TESLA_MODELS or report is None or not report.can_count_misses:
                 skip_miss_vins.add(row['vin'])
 
         if fetch_ok and not (BUYER_SEARCH and BUYER_SEARCH.watches_new):

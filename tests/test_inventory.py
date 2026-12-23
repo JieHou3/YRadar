@@ -117,6 +117,32 @@ class InventoryTests(unittest.TestCase):
 
 
 class PaginationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_empty_page_needs_explicit_total(self):
+        for total, success in ((None, False), (0, True), (8, False)):
+            fetcher = TeslaFetcher()
+            page = FakePage([{'status': 200, 'results': [], 'total': total}])
+            _, ok = await fetcher._paginate_inventory(
+                page, fetcher._fallback_query_obj(), 1000, 'test', [], set())
+            self.assertEqual(ok, success)
+            report = fetcher.last_scan_report['my']
+            if ok:
+                report.finish()
+            self.assertEqual(report.can_count_misses, total == 0)
+
+    async def test_budget_cutoff_keeps_observations_but_protects_misses(self):
+        fetcher = TeslaFetcher()
+        page = FakePage([{'status': 200, 'results': [
+            {'VIN': 'TEST', 'InventoryPrice': 1100}], 'total': 82}])
+        rows = []
+        added, ok = await fetcher._paginate_inventory(
+            page, fetcher._fallback_query_obj(), 1000, 'test', rows, set())
+        self.assertTrue(ok)
+        self.assertEqual(added, 1)
+        report = fetcher.last_scan_report['my']
+        report.finish()
+        self.assertIn('budget-limited', report.status)
+        self.assertFalse(report.can_count_misses)
+
     async def test_duplicate_pages_do_not_hide_later_new_vin(self):
         fetcher = TeslaFetcher()
         fetcher.MAX_PAGES = 4
@@ -136,6 +162,10 @@ class PaginationTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(complete)
         self.assertEqual(added, 1)
         self.assertEqual(merged[0]['VIN'], new['VIN'])
+        report = fetcher.last_scan_report['m3']
+        report.finish()
+        self.assertIn('duplicate rows', report.status)
+        self.assertFalse(report.can_count_misses)
 
     async def test_max_page_truncation_is_incomplete(self):
         fetcher = TeslaFetcher()

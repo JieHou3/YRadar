@@ -6,6 +6,7 @@ import asyncio
 import urllib.parse
 import datetime
 from fetchers.base_fetcher import BaseFetcher
+from fetchers.coverage import ScanReport
 from fetchers.cdp_chrome import (
     cdp_base_url, is_cdp_ready, wait_for_cdp_ready, launch_chrome_debug,
     force_kill_cdp_port, find_chrome,
@@ -60,6 +61,7 @@ class TeslaFetcher(BaseFetcher):
 
     def __init__(self):
         super().__init__()
+        self.last_scan_report = {}
         self.zip_code = TESLA_ZIP
         self.search_range = TESLA_SEARCH_RANGE
         self.detail_confirmed_present = set()
@@ -72,6 +74,7 @@ class TeslaFetcher(BaseFetcher):
         self.last_fail_reason = None
 
     def _reset_detail_verify(self):
+        self.last_scan_report = {model: ScanReport('used') for model in TESLA_MODELS}
         self.detail_confirmed_present = set()
         self.detail_confirmed_sold = set()
         self.detail_verify_ambiguous = set()
@@ -294,7 +297,9 @@ class TeslaFetcher(BaseFetcher):
             if TESLA_ALL_DELIVERABLE:
                 pools.append(True)
 
+        report = self.last_scan_report.setdefault(model_code, ScanReport('used'))
         for outside_search in pools:
+            pool_ids = set()
             pool_complete = True
             pool_label = f"{tier_label}/{'outside' if outside_search else 'local'}"
             total_reported = None
@@ -324,7 +329,7 @@ class TeslaFetcher(BaseFetcher):
                         status: r.status,
                         schema_valid: schemaValid,
                         results: schemaValid ? j.results : [],
-                        total: j.total_matches_found || 0
+                        total: j.total_matches_found ?? null
                     }};
                 }}"""
                 resp = await page.evaluate(js)
@@ -351,13 +356,30 @@ class TeslaFetcher(BaseFetcher):
                     print(f" [warn] {pool_label} returned malformed inventory rows.")
                     pool_complete = False
                     break
-                if total_reported is None:
-                    total_reported = resp.get('total', 0)
+                total = resp.get('total')
+                if type(total) is not int or total < 0:
+                    report.limits.add('unknown coverage')
+                    if not results:
+                        return added, False
+                elif total_reported is None:
+                    total_reported = total
+                    if len(pools) == 1 and len(TESLA_CRAWL_TIERS) == 1:
+                        report.expected = total
+                elif total != total_reported:
+                    report.limits.add('inconsistent totals')
 
                 new_in_page = 0
                 for item in results:
-                    vin = item.get('VIN')
-                    if vin and vin not in seen_vins:
+                    vin = item.get('VIN') or item.get('vin')
+                    if not isinstance(vin, str) or not vin.strip():
+                        report.limits.add('invalid identifier')
+                        continue
+                    vin = vin.strip().upper()
+                    if vin in pool_ids:
+                        report.limits.add('duplicate rows')
+                    pool_ids.add(vin)
+                    report.observed.add(vin)
+                    if vin not in seen_vins:
                         item['_yradar_model_code'] = model_code
                         seen_vins.add(vin)
                         all_results.append(item)
@@ -376,13 +398,16 @@ class TeslaFetcher(BaseFetcher):
                         or results[0].get('price')
                     )
                     if first_price_raw and float(first_price_raw) > price_cap:
+                        report.limits.add('budget-limited')
                         print(
                             f" [hint] [{pool_label}] page min price ${float(first_price_raw):,.0f} "
                             f"> ${price_cap:,} (price asc); stop paging."
                         )
                         break
 
-                if len(results) == 0:
+                if not results:
+                    if total_reported and not pool_ids:
+                        return added, False
                     break
                 if total_reported and page_offset + len(results) >= total_reported:
                     break
@@ -392,6 +417,8 @@ class TeslaFetcher(BaseFetcher):
                 return added, False
             if not pool_complete:
                 return added, False
+            if total_reported is not None and len(pool_ids) != total_reported:
+                report.limits.add('partial')
         return added, True
 
     async def async_fetch(self):
@@ -470,6 +497,8 @@ class TeslaFetcher(BaseFetcher):
                         )
                     self.last_inventory_vins_by_model[model_code] = model_seen
                     self.model_fetch_ok[model_code] = model_complete
+                    if model_complete:
+                        self.last_scan_report[model_code].finish()
 
                 print(f" [ok] Multi-model merge: {len(all_results)} Tesla official cars.")
 
@@ -477,7 +506,7 @@ class TeslaFetcher(BaseFetcher):
                 fetch_ok = all(self.model_fetch_ok.values())
 
                 # After inventory pages, wait, then open missing VINs on the order page
-                complete_models = {m for m, ok in self.model_fetch_ok.items() if ok}
+                complete_models = {m for m, report in self.last_scan_report.items() if report.can_count_misses}
                 await self._verify_missing_via_detail_pages(page, seen_vins, complete_models)
 
             except TeslaFetchBlocked as e:
@@ -506,6 +535,13 @@ class TeslaFetcher(BaseFetcher):
         self._save_live_data(all_results)
         # Parse whatever we got; monitor skips sold/miss when fetch_ok is False
         parsed = self.parse_results(all_results) if all_results else []
+        if BUYER_SEARCH:
+            parsed_ids = {row['vin'] for row in parsed}
+            for report in self.last_scan_report.values():
+                if report.observed - parsed_ids:
+                    report.limits.add('unparsed rows')
+                    if report.status != 'incomplete':
+                        report.finish()
         return parsed, fetch_ok
 
     @staticmethod

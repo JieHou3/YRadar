@@ -133,6 +133,8 @@ The desktop uses Tkinter to show current matches. SQLite keeps older listings an
 
 ## Local history export
 
+Open **Search history → Refresh history** in the desktop app to check the current criteria without contacting Tesla. The 30-day summary separates failed, incomplete and budget-limited scans. Vehicle counts and missing transport rates use complete scans only. A zero-dollar quote counts as known. Changes to the search can select a different local database.
+
 After running the desktop app, use `python tools/export_day.py 2026-06-30` with the desired UTC date. It writes a JSONL partition under the current search's ignored `.yradar-local` directory. The command prints the row count, SHA-256 digest and history counts by model. Successful observations retain their coverage labels. The same search key produces stable pseudonyms across days. Keep the exports and `export.key` private.
 
 The preliminary data check counts unique used vehicles from complete scans, 90 observation days, 1,000 vehicles and 200 first seen in the last 15 observation days. Passing counts alone does not validate a model. The app uses statistical comparisons only.

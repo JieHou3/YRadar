@@ -2,7 +2,8 @@
 import json
 import os
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from time import monotonic
 from pathlib import Path
 import queue
 import sqlite3
@@ -34,6 +35,64 @@ def worker():
 
     threading.Thread(target=listen, daemon=True).start()
     run_loop(stopped)
+
+
+def history_summary(search, now):
+    """Summarize this desktop search only, without retaining a reader during scans."""
+    path = LOCAL / search.state_key() / 'vehicles.db'
+    if not path.is_file():
+        return ('No local history for these criteria. Start live monitoring to collect observations. '
+                'Sample previews do not create history.')
+    scope = 'new' if search.watches_new else 'used'
+    start = (now - timedelta(days=30)).isoformat(timespec='microseconds')
+    end = now.isoformat(timespec='microseconds')
+    lines = [f"{search.inventory} · ${search.budget:,} budget · Last 30 days",
+             f"Updated {now:%Y-%m-%d %H:%M} UTC"]
+    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=0.15)) as db:
+        deadline = monotonic() + 1.0
+        db.set_progress_handler(lambda: int(monotonic()>deadline),2000)
+        db.execute('BEGIN')
+        for code, name in [('my','Model Y'),('m3','Model 3')]:
+            if search.model not in ('Both models',name):
+                continue
+            scans, complete, limited, failed, last = db.execute("""
+                SELECT count(*),
+                  count(CASE WHEN status='success' AND coverage IN ('complete','confirmed empty') THEN 1 END),
+                  count(CASE WHEN status='success' AND coverage LIKE 'budget-limited%' THEN 1 END),
+                  count(CASE WHEN status!='success' THEN 1 END),
+                  max(CASE WHEN status='success' THEN finished_utc END)
+                FROM scan_runs WHERE scope=? AND model=? AND finished_utc BETWEEN ? AND ?
+            """,(scope,code,start,end)).fetchone()
+            lines.extend(['',name])
+            if not scans:
+                lines.append('No finished scans in this window.')
+                continue
+            lines.append(f'{complete:,} of {scans:,} scans complete · {failed:,} failed or interrupted')
+            lines.append(f'{limited:,} budget-limited ({limited/scans:.1%}) · '
+                         f'{scans-complete-limited-failed:,} other incomplete')
+            if last:
+                lines.append(f'Last successful fetch including partial results · {last[:16].replace("T"," ")} UTC')
+            vehicles, days, rows, missing = db.execute("""
+                SELECT count(DISTINCT o.listing_key), count(DISTINCT substr(o.observed_utc,1,10)),
+                       count(*),count(*)-count(v.transport_cents)
+                FROM observations o JOIN listing_versions v ON o.version_id=v.version_id
+                JOIN scan_runs s ON s.run_id=o.run_id AND s.model=? AND s.scope=?
+                WHERE o.listing_key GLOB ? AND o.observed_utc BETWEEN ? AND ?
+                  AND s.finished_utc BETWEEN ? AND ? AND s.status='success'
+                  AND s.coverage='complete' AND v.active=1 AND v.sticker_cents>0
+            """,(code,scope,f'{scope}:{code}:*',start,end,start,end)).fetchone()
+            unit = 'listing' if search.watches_new else 'vehicle'
+            if vehicles != 1:
+                unit += 's'
+            dates = 'date' if days == 1 else 'dates'
+            lines.append(f'Complete scans · {vehicles:,} distinct {unit} over {days} UTC {dates}')
+            if rows and not search.watches_new:
+                lines.append(f'Transport unknown on {missing:,} of {rows:,} observations ({missing/rows:.1%})')
+            if limited:
+                lines.append('The budget cap can hide higher prices and bias comparisons.')
+    lines.extend(['','Includes vehicles seen before buyer filters. A complete empty scan adds no vehicles.',
+                  'Older observations may include vehicles that have since left inventory.'])
+    return '\n'.join(lines)
 
 
 def freshness(search, now):
@@ -227,6 +286,63 @@ def app():
                 raise ValueError(f'Enter a whole number for {key}.') from None
         kw['region'] = kw['region'].strip().upper()
         return BuyerSearch(**kw)
+
+    health = ttk.Frame(output_tabs, padding=12)
+    output_tabs.add(health, text='Search history')
+    ttk.Label(health, text='Local scan coverage', style='Section.TLabel').pack(anchor='w')
+    ttk.Label(health, text='Refresh to check the criteria on the left. This does not start a scan.').pack(anchor='w')
+    history_text = tk.Text(health, wrap='word', state='disabled', width=1, height=1,
+                           padx=10, pady=10, relief='flat', background='white', foreground='#20334b')
+    reports = queue.Queue()
+
+    def show_history(message):
+        history_text.configure(state='normal')
+        history_text.delete('1.0', 'end')
+        history_text.insert('end', message)
+        history_text.configure(state='disabled')
+
+    def load_history():
+        try:
+            search = criteria()
+        except ValueError as error:
+            show_history(str(error))
+            return
+        history_btn.configure(state='disabled')
+        show_history('Reading local scan history...')
+
+        def read():
+            try:
+                result = history_summary(search, datetime.now(timezone.utc))
+            except (sqlite3.Error, OSError):
+                result = 'History unavailable or busy. Try again after the next scan.'
+            reports.put((search, result))
+
+        def collect_report():
+            try:
+                previous, message = reports.get_nowait()
+            except queue.Empty:
+                window.after(100, collect_report)
+                return
+            history_btn.configure(state='normal')
+            try:
+                current = criteria()
+            except ValueError:
+                current = None
+            show_history(message if current==previous else 'Criteria changed. Refresh to check this search.')
+
+        threading.Thread(target=read,daemon=True).start()
+        window.after(100, collect_report)
+
+    history_btn = ttk.Button(health, text='Refresh history', command=load_history)
+    history_btn.pack(anchor='w',pady=10)
+    history_text.pack(fill='both',expand=True)
+    show_history('Select Refresh history to read the current search database.')
+
+    def reset_history(*_):
+        show_history('Criteria changed. Refresh to check this search.')
+
+    for variable in form.values():
+        variable.trace_add('write',reset_history)
 
     def selected(event=None):
         ids = table.selection()

@@ -4,11 +4,17 @@
 
 **Tesla 官方二手 Model Y + Model 3 的实时配置情报与提醒工具。**
 
-[English README](README.md) · [购车指南](docs/buyers-guide.zh-CN.md) · [筛选与证据规则](docs/filters.zh-CN.md) · [参与贡献](CONTRIBUTING.md)
+[**在线体验**](https://jiehou3.github.io/YRadar/) · [English README](README.md) · [购车指南](docs/buyers-guide.zh-CN.md) · [筛选与证据规则](docs/filters.zh-CN.md) · [参与贡献](CONTRIBUTING.md)
 
 YRadar 定时查看 Tesla 官方二手库存，把车辆页面证据和按车型区分的 VIN 推断合并，保存变化，并在扫描结束后通知。Model Y 的硬件分析目前更深入；Model 3 也支持监控，但不会套用 Model Y 的 2023 流水号规则。
 
 它的私人前身曾帮助作者买到心仪车辆。公开包不含成交 VIN、具体车源、价格、地点、浏览器资料、数据库、日志或密钥。
+
+## 免安装体验
+
+试试把含运费预算设为 32,000 美元，勾选两辆车对比，再回放降价提醒。演示使用 300 条合成车源，无需登录或提供通知凭据。实际库存监控与 Telegram 提醒请使用桌面版。
+
+本地运行需要 Python 3.10+ 和 Node 24。在 `web` 目录依次执行 `npm ci --ignore-scripts`、`npm run build` 和 `npm run preview`，打开输出中带 `/YRadar/` 的地址。浏览器测试使用 `npx playwright install chromium --only-shell` 和 `npm test`。
 
 ## 核心能力
 

@@ -1,4 +1,14 @@
 import {expect,test} from '@playwright/test'
+import {execFileSync} from 'node:child_process'
+import {matches, type Car} from '../data'
+
+test('desktop filter parity', async ({request})=>{
+  const cases = JSON.parse(execFileSync('python',['-B','../tools/filter_cases.py'],{encoding:'utf8'}))
+  const {listings} = await (await request.get('inventory.json')).json()
+  for (const {filters,ids} of cases)
+    expect(listings.filter((c:Car)=>matches(c,filters)).map((c:Car)=>c.listing_id)).toEqual(ids)
+})
+
 test('retry a broken snapshot', async ({page})=>{
   await page.route('**/inventory.json',async route=>{
     const response=await route.fetch()

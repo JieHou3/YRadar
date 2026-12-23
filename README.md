@@ -4,11 +4,17 @@
 
 **Inventory alerts and configuration evidence for Tesla's official Model Y and Model 3 listings.**
 
-[中文说明](README.zh-CN.md) · [Buyer's guide](docs/buyers-guide.md) · [Filters and evidence](docs/filters.md) · [Contributing](CONTRIBUTING.md)
+[**Try the interactive demo**](https://jiehou3.github.io/YRadar/) · [中文说明](README.zh-CN.md) · [Buyer's guide](docs/buyers-guide.md) · [Filters and evidence](docs/filters.md) · [Contributing](CONTRIBUTING.md)
 
 YRadar watches Tesla's official used inventory, enriches each listing with page evidence and model-specific VIN heuristics, records changes, and alerts you after a completed scan. Model Y has deeper hardware analysis today; Model 3 is supported without reusing Model Y-specific 2023 thresholds.
 
 Its private predecessor helped the author buy a car they wanted. This public package contains no purchase VIN, listing, price, location, browser profile, database, logs, or credentials.
+
+## Explore without installing
+
+Set a $32,000 budget with transport, select two vehicles and replay the example price drop. All 300 listings are synthetic. No sign-in or notification credentials are needed. Use the desktop app for real inventory and Telegram alerts.
+
+To run locally with Python 3.10+ and Node 24, enter `web`, run `npm ci --ignore-scripts`, `npm run build`, then `npm run preview`. Open the printed URL under `/YRadar/`. Run `npx playwright install chromium --only-shell` and `npm test` for browser checks.
 
 ## Highlights
 

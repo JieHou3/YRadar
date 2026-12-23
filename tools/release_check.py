@@ -52,7 +52,8 @@ def public_files():
             files.append(path)
         elif len(relative.parts) == 1 and path.name in ROOT_FILES:
             files.append(path)
-        elif relative.as_posix() in {'assets/desktop-preview.png', 'contracts/dashboard-v1.schema.json'}:
+        elif relative.as_posix() in {'cloud/processor.py', 'cloud/template.yaml',
+                                    'assets/desktop-preview.png', 'contracts/dashboard-v1.schema.json'}:
             files.append(path)
         elif relative.parts[0] in DIRECTORIES and path.suffix in DIRECTORIES[relative.parts[0]]:
             files.append(path)

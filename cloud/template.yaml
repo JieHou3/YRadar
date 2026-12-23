@@ -1,0 +1,93 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: YRadar synthetic inventory replay lab
+Parameters:
+  BucketName:
+    Type: String
+    AllowedPattern: '[a-z][a-z0-9-]{3,60}[a-z0-9]'
+Resources:
+  Batches:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-lab
+            Status: Enabled
+            ExpirationInDays: 7
+  Failures:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
+  LabLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ProcessSyntheticBatches
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketName}/incoming/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketName}/reports/*'
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${BucketName}/reports/*'
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt Failures.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt LabLogs.Arn
+  Worker:
+    Type: AWS::Serverless::Function
+    Properties:
+      Role: !GetAtt WorkerRole.Arn
+      CodeUri: dist/worker.zip
+      Handler: processor.handler
+      Runtime: python3.13
+      LoggingConfig:
+        LogGroup: !Ref LabLogs
+      MemorySize: 256
+      Timeout: 20
+      Environment:
+        Variables:
+          BATCH_BUCKET: !Ref BucketName
+      EventInvokeConfig:
+        MaximumRetryAttempts: 1
+        MaximumEventAgeInSeconds: 600
+        DestinationConfig:
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt Failures.Arn
+      Events:
+        Input:
+          Type: S3
+          Properties:
+            Bucket: !Ref Batches
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: incoming/
+                  - Name: suffix
+                    Value: .jsonl

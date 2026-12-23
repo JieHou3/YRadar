@@ -114,6 +114,8 @@ Windows 运行 `start.bat`；macOS/Linux 可直接运行 `bash start.sh`，或�
 
 [可选 AWS SAM 实验](docs/cloud.md#中文) · 使用 Lambda 压缩包和模拟存储在本机验证 S3 条件写入、重复投递和乱序事件。
 
+[复现 90 天标价回测](docs/backtest.md#中文)，对比合成或本机历史上的误差与覆盖率。
+
 ## 本机历史导出
 
 运行过桌面监控后，可用 `python tools/export_day.py 2026-06-30` 导出指定 UTC 日期的数据。程序在当前搜索的 `.yradar-local` 目录中生成 JSONL 文件，输出行数、SHA-256 校验值和按车型汇总的历史数据量。成功观测保留覆盖范围标记。相同搜索使用同一密钥生成跨日稳定的车辆代号。导出文件与 `export.key` 均应保密。

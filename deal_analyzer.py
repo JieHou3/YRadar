@@ -11,16 +11,20 @@ from time import monotonic
 from inventory_history import cents, listing_key
 
 
-def cohort(row):
+def configuration(row):
     if row['inventory_type'] != 'used' or not isinstance(row.get('mileage_mi'), int):
         return None
-    if row['mileage_mi'] < 0 or (row.get('sticker_cents') or 0) <= 0:
+    if row['mileage_mi'] < 0:
         return None
     fields = ('model', 'year', 'drive', 'trim_group', 'history')
     key = tuple(row.get(field) for field in fields)
     if not all(key) or row['trim_group'].lower() in ('unknown', 'unknown trim'):
         return None
     return key
+
+
+def cohort(row):
+    return configuration(row) if (row.get('sticker_cents') or 0) > 0 else None
 
 
 def from_vehicle(vehicle):
@@ -54,14 +58,23 @@ def observation_groups(rows, at):
     return at, groups
 
 
-def analyze_listing(target, groups, at, scope):
+def comparable_listings(target, groups, at):
+    # Matching needs no target price. The evaluator withholds that field.
     cutoff, groups = groups
     if cutoff != at:
         raise ValueError('Observation cutoff mismatch')
-    key = cohort(target)
+    key = configuration(target)
     peers = [row for row in groups.get(key, ()) if row['listing_id'] != target['listing_id']
              and abs(row['mileage_mi'] - target['mileage_mi']) <= 10000]
     peers.sort(key=lambda row: (row['sticker_cents'], row['listing_id']))
+    return peers
+
+
+def analyze_listing(target, groups, at, scope):
+    key = cohort(target)
+    peers = comparable_listings(target, groups, at)
+    if not key:
+        peers = []
     n = len(peers)
     result = dict(method_version=1, scope=scope, as_of_utc=at.isoformat().replace('+00:00', 'Z'),
                   sample_size=n, comparable_ids=[row['listing_id'] for row in peers])

@@ -129,6 +129,8 @@ The desktop uses Tkinter to show current matches. SQLite keeps older listings an
 
 [Optional AWS SAM lab](docs/cloud.md) · Replay duplicate and out-of-order synthetic events locally with a Lambda package, S3 conditional writes and a simulated receiving store.
 
+[Reproduce the 90-day price backtest](docs/backtest.md) to compare error and coverage on synthetic or local history.
+
 ## Local history export
 
 After running the desktop app, use `python tools/export_day.py 2026-06-30` with the desired UTC date. It writes a JSONL partition under the current search's ignored `.yradar-local` directory. The command prints the row count, SHA-256 digest and history counts by model. Successful observations retain their coverage labels. The same search key produces stable pseudonyms across days. Keep the exports and `export.key` private.

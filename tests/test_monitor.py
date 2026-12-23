@@ -54,6 +54,29 @@ class MonitorTests(unittest.TestCase):
         counts = {v['model']: v['miss_count'] for v in database.get_currently_active_listings()}
         self.assertEqual(counts, {'Model Y': 0, 'Model 3': 1})
 
+    def test_model_failure_only_advances_verified_misses_on_complete_peer(self):
+        from fetchers.coverage import ScanReport
+        y, three = demo.DEMO_VEHICLES
+        for car in (y, three):
+            database.is_new_or_price_dropped(dict(car))
+        fetcher = self.fetcher([], success=False)
+        fetcher.last_scan_report = {'my': ScanReport('used', 'confirmed empty'),
+                                    'm3': ScanReport('used', 'incomplete')}
+        fetcher.last_fail_reason = None
+        with patch.object(monitor, 'TESLA_MODELS', ('my', 'm3')), patch.object(
+                monitor, 'send_notification', return_value=True) as send:
+            # A complete list alone cannot resolve a missing VIN during a failed round.
+            self.assertFalse(monitor.run_scan(fetcher))
+            fetcher.detail_confirmed_sold = {y['vin'], three['vin']}
+            fetcher.last_fail_reason = '403'
+            self.assertFalse(monitor.run_scan(fetcher))
+            self.assertTrue(all(row['miss_count'] == 0 for row in database.get_currently_active_listings()))
+            fetcher.last_fail_reason = None
+            self.assertFalse(monitor.run_scan(fetcher))
+            counts = {v['model']: v['miss_count'] for v in database.get_currently_active_listings()}
+            self.assertEqual(counts, {'Model Y': 1, 'Model 3': 0})
+            send.assert_not_called()
+
     def test_disabled_model_is_never_delisted(self):
         database.is_new_or_price_dropped(dict(demo.DEMO_VEHICLES[1]))
         with patch.object(monitor, 'TESLA_MODELS', ('my',)), patch.object(monitor, 'send_notification', return_value=True):

@@ -290,14 +290,27 @@ def run_scan(fetcher, on_fetch_done=None):
             coverage = ' | '.join(f'{code}: {report.summary()}' for code, report in reports.items())
             print(f'[coverage] {coverage}')
 
-        # Only a complete search for this model can advance missing counters.
+        # A failed sibling model must not erase verified observations. A global
+        # abort, or a missing detail verdict, still freezes disappearance.
+        isolated_failure = (
+            not fetch_ok and getattr(fetcher, 'last_fail_reason', None) is None
+            and any(code in TESLA_MODELS and report.status == 'incomplete'
+                    for code, report in reports.items())
+        )
+        verified_miss = False
         for row in get_currently_active_listings():
             code = row.get('model_code') or {'Model Y': 'my', 'Model 3': 'm3'}.get(row.get('model'))
             report = reports.get(code)
+            vin = row['vin']
             if code not in TESLA_MODELS or report is None or not report.can_count_misses:
-                skip_miss_vins.add(row['vin'])
+                skip_miss_vins.add(vin)
+            elif isolated_failure:
+                if vin in confirmed_sold and vin not in skip_miss_vins and vin not in active_vins:
+                    verified_miss = True
+                else:
+                    skip_miss_vins.add(vin)
 
-        if fetch_ok and not (BUYER_SEARCH and BUYER_SEARCH.watches_new):
+        if (fetch_ok or verified_miss) and not (BUYER_SEARCH and BUYER_SEARCH.watches_new):
             newly_sold = update_active_status(
                 source_name, active_vins, skip_miss_vins=skip_miss_vins or None,
                 notification_predicate=_should_realtime_push,

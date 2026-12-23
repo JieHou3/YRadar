@@ -40,6 +40,10 @@ YRadar 定时查看 Tesla 官方二手库存，把车辆页面证据和按车型
 
 2026 年 11 月 25 日，手动打开了美国 Model Y 和 Model 3 新车库存页，当时在所查区域均没有显示车源。自动解析和提醒已用合成车源测试。首次取得含实际车源的实时响应仍待验证。
 
+### 复现仪表盘样例
+
+执行 `python tools/build_demo.py --seed 42 --out dist/demo.json` 生成 300 辆虚构车辆的 90 天库存记录。第一辆 Model Y 降价 700 美元后，含运费价格首次进入 32,000 美元预算。[数据格式](contracts/dashboard-v1.schema.json)
+
 ## 快速开始
 
 需要 Python 3.10+ 和 Google Chrome。

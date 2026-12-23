@@ -34,7 +34,7 @@ def public_files():
             continue
         if len(relative.parts) == 1 and path.name in ROOT_FILES:
             files.append(path)
-        elif relative.as_posix() == 'assets/desktop-preview.png':
+        elif relative.as_posix() in {'assets/desktop-preview.png', 'contracts/dashboard-v1.schema.json'}:
             files.append(path)
         elif relative.parts[0] in DIRECTORIES and path.suffix in DIRECTORIES[relative.parts[0]]:
             files.append(path)

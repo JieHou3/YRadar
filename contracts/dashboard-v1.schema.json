@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "as_of_utc",
+    "scope",
+    "listings",
+    "events",
+    "scan_health"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "source": {
+      "const": "synthetic"
+    },
+    "as_of_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "scope": {
+      "const": "Synthetic US sample"
+    },
+    "listings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "listing_id",
+          "inventory_type",
+          "model",
+          "year",
+          "trim_group",
+          "drive",
+          "mileage_mi",
+          "interior",
+          "history",
+          "sticker_cents",
+          "transport_cents",
+          "transport_status",
+          "last_seen_utc",
+          "evidence",
+          "analysis",
+          "analysis_reason"
+        ],
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "pattern": "^DEMO-[0-9]{3}$"
+          },
+          "inventory_type": {
+            "enum": [
+              "new",
+              "demo",
+              "used"
+            ]
+          },
+          "model": {
+            "enum": [
+              "Model Y",
+              "Model 3"
+            ]
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "trim_group": {
+            "type": "string"
+          },
+          "drive": {
+            "enum": [
+              "AWD",
+              "RWD"
+            ]
+          },
+          "mileage_mi": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "interior": {
+            "enum": [
+              "White",
+              "Black"
+            ]
+          },
+          "history": {
+            "enum": [
+              "clean",
+              "unknown",
+              "repaired"
+            ]
+          },
+          "sticker_cents": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "transport_cents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "transport_status": {
+            "enum": [
+              "unknown",
+              "quoted",
+              "estimated"
+            ]
+          },
+          "last_seen_utc": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "evidence": {
+            "enum": [
+              "unknown",
+              "mixed_production"
+            ]
+          },
+          "analysis": {
+            "type": "null"
+          },
+          "analysis_reason": {
+            "enum": [
+              "pending"
+            ]
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "listing_id",
+          "at_utc",
+          "kind",
+          "sticker_cents"
+        ],
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "pattern": "^DEMO-[0-9]{3}$"
+          },
+          "at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "kind": {
+            "enum": [
+              "listed",
+              "removed",
+              "relisted",
+              "price_drop"
+            ]
+          },
+          "sticker_cents": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "scan_health": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at_utc",
+          "status"
+        ],
+        "properties": {
+          "at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "status": {
+            "enum": [
+              "duplicate_page",
+              "blocked",
+              "recovered",
+              "complete"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

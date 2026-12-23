@@ -40,6 +40,10 @@ Chrome loads the official inventory page on each scan. This mode reads the first
 
 On November 25, 2026, a manual check opened both US new-inventory pages and found no listings in the checked area. Automated parsing and alerts were exercised with synthetic records. The first live scan with actual listings is still pending.
 
+### Reproduce the dashboard sample
+
+Generate 90 days of fictional inventory for 300 vehicles with `python tools/build_demo.py --seed 42 --out dist/demo.json`. The first Model Y crosses a $32,000 budget after a $700 price drop. [Data contract](contracts/dashboard-v1.schema.json)
+
 ## Quick start
 
 Requires Python 3.10+ and Google Chrome.

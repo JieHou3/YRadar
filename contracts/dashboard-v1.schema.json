@@ -223,6 +223,77 @@
               "missing_evidence",
               "not_applicable"
             ]
+          },
+          "wheel_inches": {
+            "enum": [
+              18,
+              19,
+              20
+            ]
+          },
+          "hardware": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "hw4",
+              "matrix"
+            ],
+            "properties": {
+              "hw4": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "source"
+                ],
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "confirmed",
+                      "likely",
+                      "unknown",
+                      "unlikely"
+                    ]
+                  },
+                  "source": {
+                    "enum": [
+                      "tesla_listing",
+                      "vin",
+                      "vin_mixed_production",
+                      "vin_model_year",
+                      "vin_production_heuristic"
+                    ]
+                  }
+                }
+              },
+              "matrix": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "source"
+                ],
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "confirmed",
+                      "likely",
+                      "unknown",
+                      "unlikely"
+                    ]
+                  },
+                  "source": {
+                    "enum": [
+                      "tesla_listing",
+                      "vin",
+                      "vin_mixed_production",
+                      "vin_model_year",
+                      "vin_production_heuristic"
+                    ]
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -10,12 +10,32 @@ if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from deal_analyzer import analyze_listing, observation_groups
+from vin_hw import assess_hw4, assess_matrix_headlights
 
 AS_OF = datetime(2026, 6, 30, 12, tzinfo=timezone.utc)
 
 
 def timestamp(days):
     return (AS_OF - timedelta(days=days)).isoformat().replace('+00:00', 'Z')
+
+
+def hardware(index, model, year):
+    # Exercise the application rules with a dummy prefix. Never serialize an identifier.
+    code = 'my' if model == 'Model Y' else 'm3'
+    year_code = {2023:'P', 2024:'R', 2025:'S', 2026:'T'}[year]
+    placeholder = 'X'*9 + year_code + 'A140000'
+    record = {}
+    if index == 0:
+        record = {'Hardware':'HW4', 'MatrixHeadlights':True}
+    elif index == 1:
+        record = {'Hardware':'HW3 and HW4'}
+    elif index == 2:
+        record = {'Hardware':'HW3', 'MatrixHeadlights':False}
+    result = {}
+    for name, assess in [('hw4', assess_hw4), ('matrix', assess_matrix_headlights)]:
+        evidence = assess(placeholder, code, record)
+        result[name] = dict(status=evidence['status'], source=evidence['source'])
+    return result
 
 
 def build_demo(seed=42):
@@ -55,6 +75,7 @@ def build_demo(seed=42):
             history=('clean' if cohort or i % 7 else 'repaired') if kind == 'used' else 'unknown',
             sticker_cents=price, transport_cents=fee,
             transport_status='unknown' if fee is None else 'quoted',
+            hardware=hardware(i,model,year), wheel_inches=(19 if model=='Model Y' else 18) + i%2,
             last_seen_utc=timestamp(0), evidence='mixed_production' if year == 2023
             and model == 'Model Y' else 'unknown', analysis=None, analysis_reason='not_applicable'))
     groups = observation_groups(listings, AS_OF)

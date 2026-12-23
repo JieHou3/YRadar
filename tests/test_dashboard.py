@@ -22,6 +22,17 @@ class DashboardTests(unittest.TestCase):
         self.assertTrue(data['events'][0]['at_utc'].startswith('2026-04-01'))
         self.assertNotIn('https:', json.dumps(data))
 
+    def test_hardware_provenance(self):
+        cars = build_demo()['listings']
+        self.assertEqual(cars[0]['hardware']['hw4'], dict(status='confirmed',source='tesla_listing'))
+        self.assertEqual(cars[1]['hardware']['hw4']['status'],'unknown')
+        self.assertEqual(cars[1]['hardware']['matrix']['status'],'likely')
+        early = next(c for c in cars if c['evidence']=='mixed_production')
+        self.assertEqual(early['hardware']['matrix']['source'],'vin_mixed_production')
+        self.assertNotIn('XXXXXXXXX',json.dumps(cars))
+        self.assertFalse(any(c['model']=='Model 3' and c['hardware']['hw4']['source']=='vin_production_heuristic'
+                             for c in cars))
+
     def test_schema(self):
         try:
             from jsonschema import Draft202012Validator, FormatChecker

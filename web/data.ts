@@ -1,4 +1,6 @@
+export type Signal = {status:string,source:string}
 export type Car = {
+  hardware?:{hw4:Signal,matrix:Signal}, wheel_inches?:number,
   listing_id:string, inventory_type:'used'|'new'|'demo', year:number, model:string,
   drive:string, trim_group:string, mileage_mi:number|null, interior:string, history:string,
   sticker_cents:number, transport_cents:number|null, transport_status:string,

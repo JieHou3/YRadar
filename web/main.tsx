@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {snapshot, defaults, matches, type Filters, type Car, type Snapshot} from './data'
+import {snapshot, defaults, matches, type Filters, type Car, type Snapshot, type Signal} from './data'
 import './style.css'
 
 const repo = 'https://github.com/JieHou3/YRadar'
@@ -36,12 +36,27 @@ function Controls({f,set}:{f:Filters,set:(f:Filters)=>void}) {
   </section>
 }
 
+function signal(s?:Signal) {
+  if(!s) return 'Unverified'
+  if(s.source==='tesla_listing') {
+    if(s.status==='confirmed') return 'Confirmed · Listing'
+    if(s.status==='unlikely') return 'Absent · Listing'
+    if(s.status==='likely') return 'Likely · Listing'
+    return 'Conflicting listing data'
+  }
+  if(s.source==='vin_mixed_production') return 'Unknown · Mixed production'
+  if(s.source==='vin') return 'Unknown · No cutoff'
+  return (s.status==='likely'?'Likely':'Unlikely')+(s.source==='vin_model_year'?' · Model year':' · Production clue')
+}
+
 function Facts({c}:{c:Car}) {
   return <dl>{Object.entries({
     Inventory:c.inventory_type, Sticker:money(c.sticker_cents),Transport:fee(c),
     'With transport':total(c), Mileage:c.mileage_mi===null?'Unknown':c.mileage_mi.toLocaleString('en-US')+' mi',
     Interior:c.interior, History:c.inventory_type==='used'?c.history:'—',
-    HW4:'Unverified', 'Matrix lights':c.evidence==='mixed_production'?'Mixed production':'Unverified'
+    Wheels:c.wheel_inches?c.wheel_inches+' in':'Unknown',
+    HW4:signal(c.hardware?.hw4), 'Matrix lights':!c.hardware?.matrix && c.evidence==='mixed_production'?
+      'Unknown · Mixed production':signal(c.hardware?.matrix)
   }).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }
 
@@ -92,7 +107,14 @@ function Detail({c,data,go}:{c:Car,data:Snapshot,go:(id:string)=>void}) {
     </div>}
     <Facts c={c}/>
     {a && <History c={c} data={data}/>}
-    <p>Verify hardware with photos or seller documentation. VIN clues alone can be inconclusive.</p>
+    <details className="evidence"><summary>How reliable is the hardware evidence?</summary>
+      <p>Listing confirmations use explicit fields in the synthetic example. Model-year and production clues are estimates. Check the actual hardware and headlight photos before buying.</p>
+      {c.hardware?.hw4.source==='tesla_listing' && c.hardware.hw4.status==='unknown' &&
+        <p>This example lists both HW3 and HW4. Conflicting entries override the year estimate.</p>}
+      {c.evidence==='mixed_production' &&
+        <p>Early Austin Model Y builds used both light types. The production sequence cannot confirm the equipment.</p>}
+      {c.model==='Model 3' && <p>Model Y production cutoffs are never applied to Model 3.</p>}
+    </details>
   </aside>
 }
 

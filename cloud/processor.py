@@ -26,7 +26,7 @@ def batch(day, seed=42):
     header = dict(source='synthetic', schema_version=1, region='US', day=day, seed=seed, count=300)
     rows = build_demo(seed)['listings']
     for car in rows:
-        del car['analysis'], car['analysis_reason']
+        del car['analysis'], car['analysis_reason'], car['hardware'], car['wheel_inches']
         car['last_seen_utc'] = day+'T12:00:00Z'
     body = encode(header) + b''.join(map(encode,rows))
     return f'incoming/{day}-{sha256(body).hexdigest()}.jsonl', body

@@ -127,6 +127,12 @@ For the storage, partial-scan, evidence, and notification design, see [Architect
 
 The desktop uses Tkinter to show current matches. SQLite keeps older listings and pending Telegram alerts across restarts. As history grows, the list still needs only the active cars, sorted by price. The benchmark runs that same SQL against synthetic history and lets you change how many cars are still active. A second experiment measures the cost of saving 100 VIN updates one transaction at a time. [Measurements, query plans and reproduction commands](docs/sqlite-benchmark.md)
 
+## Local history export
+
+After running the desktop app, use `python tools/export_day.py 2026-06-30` with the desired UTC date. It writes a JSONL partition under the current search's ignored `.yradar-local` directory. The command prints the row count, SHA-256 digest and history counts by model. Successful observations retain their coverage labels. The same search key produces stable pseudonyms across days. Keep the exports and `export.key` private.
+
+The preliminary data check counts unique used vehicles from complete scans, 90 observation days, 1,000 vehicles and 200 first seen in the last 15 observation days. Passing counts alone does not validate a model. The app uses statistical comparisons only.
+
 ## Default watch profile
 
 The editable starting profile is **Long Range AWD / White Interior / Clean**, model year 2023+, up to 75,000 miles. `Clean` means the Tesla query/report did not report accident or repaired status in fields YRadar observed. It is not proof of condition, title history, or absence of prior damage.

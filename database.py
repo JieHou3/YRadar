@@ -1,5 +1,6 @@
 import sqlite3
-from inventory_history import init_history
+from contextlib import closing
+from inventory_history import init_history, listing_key, record_observation
 import datetime
 import json
 from config import DB_PATH, RELIST_NOTIFY_MIN_HOURS
@@ -156,18 +157,28 @@ def _accumulate_today_drop(cursor, vin, old_price, new_price):
     )
 
 
-def is_new_or_price_dropped(vehicle, queue_alert=False, match_rule=None):
-    """
-    Detect a new listing or a sticker-price drop.
-    Returns: (should_notify, status_type, old_price)
-    """
+def is_new_or_price_dropped(vehicle, queue_alert=False, match_rule=None, run_id=None):
+    """Commit the transition, alert and historical observation together."""
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
+        cursor = conn.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        if run_id and cursor.execute(
+            "SELECT 1 FROM observations WHERE run_id=? AND listing_key=?",
+            (run_id, listing_key(vehicle)),
+        ).fetchone():
+            return False, None, None
+        result = _write_vehicle(cursor, vehicle, queue_alert, match_rule)
+        if run_id:
+            record_observation(cursor, run_id, vehicle)
+        return result
+
+
+def _write_vehicle(cursor, vehicle, queue_alert, match_rule):
     vin = vehicle['vin']
     price = vehicle['price']
     now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     is_repaired, est_range, transport_fee, wheel_inches, seat_count = _vehicle_extra_fields(vehicle)
 
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
 
     cursor.execute("SELECT price, is_active, sold_at FROM vehicles WHERE vin = ?", (vin,))
     row = cursor.fetchone()
@@ -191,8 +202,6 @@ def is_new_or_price_dropped(vehicle, queue_alert=False, match_rule=None):
         _update_vehicle_details(cursor, vin, vehicle)
         if queue_alert:
             _enqueue_alert_cursor(cursor, vehicle, 'new', None, now)
-        conn.commit()
-        conn.close()
         return True, "new", None
 
     old_price, was_active, sold_at = row
@@ -221,16 +230,12 @@ def is_new_or_price_dropped(vehicle, queue_alert=False, match_rule=None):
 
         # Offline duration: past the threshold → real relist + notify; else silent restore (anti-jitter)
         if not sold_at:
-            conn.commit()
-            conn.close()
             # Missing sold_at (legacy row): cannot measure offline time → silent restore
             return False, None, None
         try:
             sold_dt = datetime.datetime.strptime(sold_at, '%Y-%m-%d %H:%M:%S')
             off_hours = (datetime.datetime.now() - sold_dt).total_seconds() / 3600
         except Exception:
-            conn.commit()
-            conn.close()
             return False, None, None
 
         if off_hours >= RELIST_NOTIFY_MIN_HOURS:
@@ -243,12 +248,8 @@ def is_new_or_price_dropped(vehicle, queue_alert=False, match_rule=None):
             vehicle['relist_old_price'] = old_price
             if queue_alert:
                 _enqueue_alert_cursor(cursor, vehicle, 'relist', old_price, now)
-            conn.commit()
-            conn.close()
             return True, "relist", old_price
 
-        conn.commit()
-        conn.close()
         return False, None, None
 
     cursor.execute("""
@@ -267,20 +268,14 @@ def is_new_or_price_dropped(vehicle, queue_alert=False, match_rule=None):
 
     if newly_matches:
         _enqueue_alert_cursor(cursor, vehicle, 'match', old_price, now)
-        conn.commit()
-        conn.close()
         return True, 'match', old_price
 
     if price < old_price:
         _accumulate_today_drop(cursor, vin, old_price, price)
         if queue_alert:
             _enqueue_alert_cursor(cursor, vehicle, 'price_drop', old_price, now)
-        conn.commit()
-        conn.close()
         return True, "price_drop", old_price
 
-    conn.commit()
-    conn.close()
     return False, None, None
 
 
@@ -299,7 +294,7 @@ def get_active_vehicles_by_source(source):
 
 
 def update_active_status(source, active_vins, skip_miss_vins=None, force_sold_vins=None,
-                         notification_predicate=None):
+                         notification_predicate=None, run_id=None):
     """
     After a complete successful scan, update in-stock flags.
     Returns vehicles newly marked gone this round.
@@ -307,6 +302,21 @@ def update_active_status(source, active_vins, skip_miss_vins=None, force_sold_vi
     skip_miss_vins: do not increment miss / do not delist (detail verify unclear or skipped).
     force_sold_vins: order page confirmed gone — mark sold immediately (skip miss count).
     """
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        if run_id:
+            cursor.execute("INSERT OR IGNORE INTO reconciled_scans (run_id, source) VALUES (?, ?)",
+                           (run_id, source))
+            if not cursor.rowcount:
+                return []
+        return _reconcile(cursor, source, active_vins, skip_miss_vins, force_sold_vins,
+                          notification_predicate, run_id)
+
+
+def _reconcile(cursor, source, active_vins, skip_miss_vins, force_sold_vins,
+               notification_predicate, run_id):
     miss_need = TESLA_SOLD_MISS_COUNT
     miss_hours_need = TESLA_SOLD_MISS_MIN_HOURS
 
@@ -316,10 +326,6 @@ def update_active_status(source, active_vins, skip_miss_vins=None, force_sold_vi
     skip_set = set(skip_miss_vins or [])
     force_set = {str(v).strip().upper() for v in (force_sold_vins or []) if v}
     newly_sold = []
-
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
 
     if active_set:
         placeholders = ",".join("?" for _ in active_set)
@@ -349,6 +355,8 @@ def update_active_status(source, active_vins, skip_miss_vins=None, force_sold_vi
             sold['sold_at'] = now
             sold['miss_count'] = 0
             sold['first_miss_at'] = None
+            if run_id:
+                record_observation(cursor, run_id, sold, active=False)
             newly_sold.append(sold)
             if notification_predicate and notification_predicate(sold):
                 _enqueue_alert_cursor(cursor, sold, 'sold', None, now)
@@ -385,8 +393,6 @@ def update_active_status(source, active_vins, skip_miss_vins=None, force_sold_vi
             if hours_elapsed >= miss_hours_need:
                 _mark_sold(vin)
 
-    conn.commit()
-    conn.close()
     return newly_sold
 
 def get_daily_new_listings(start_of_day):

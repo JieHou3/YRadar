@@ -205,7 +205,7 @@ def run_scan(fetcher, on_fetch_done=None):
     scope = 'new' if BUYER_SEARCH and BUYER_SEARCH.watches_new else 'used'
     try:
         with scan_session(database.DB_PATH, TESLA_MODELS, scope) as run_id:
-            ok = _run_scan(fetcher, on_fetch_done)
+            ok = _run_scan(fetcher, on_fetch_done, run_id)
             reports = getattr(fetcher, 'last_scan_report', None)
             finish_scan(database.DB_PATH, run_id, TESLA_MODELS,
                         reports if isinstance(reports, dict) else {}, ok,
@@ -218,7 +218,7 @@ def run_scan(fetcher, on_fetch_done=None):
         return False
 
 
-def _run_scan(fetcher, on_fetch_done=None):
+def _run_scan(fetcher, on_fetch_done, run_id):
     source_name = 'Tesla Official'
     label = 'Tesla official'
     print("\n" + "-" * 50)
@@ -261,7 +261,7 @@ def _run_scan(fetcher, on_fetch_done=None):
             if not BUYER_SEARCH or eligible:
                 counters['matched'] += 1
             should_notify, status, old_price = is_new_or_price_dropped(
-                v, queue_alert=eligible,
+                v, queue_alert=eligible, run_id=run_id,
                 match_rule=BUYER_SEARCH.match if BUYER_SEARCH else None,
             )
             if not should_notify:
@@ -332,7 +332,7 @@ def _run_scan(fetcher, on_fetch_done=None):
         if (fetch_ok or verified_miss) and not (BUYER_SEARCH and BUYER_SEARCH.watches_new):
             newly_sold = update_active_status(
                 source_name, active_vins, skip_miss_vins=skip_miss_vins or None,
-                notification_predicate=_should_realtime_push,
+                notification_predicate=_should_realtime_push, run_id=run_id,
             )
             pending_sold = []
             for v in newly_sold:

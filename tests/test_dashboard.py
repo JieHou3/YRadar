@@ -4,7 +4,7 @@ from statistics import median
 import unittest
 
 from buyer_search import BuyerSearch
-from tools.build_demo import build_demo
+from tools.build_demo import build_demo, website_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,6 +43,11 @@ class DashboardTests(unittest.TestCase):
         validator = Draft202012Validator(schema, format_checker=FormatChecker())
         data = build_demo()
         validator.validate(data)
+        site = website_snapshot()
+        validator.validate(site)
+        self.assertEqual(site['backtest']['shared']['count'],285)
+        site['backtest']['shared']['vin'] = 'forbidden'
+        self.assertFalse(validator.is_valid(site))
         data['listings'][0]['vin'] = 'forbidden'
         self.assertFalse(validator.is_valid(data))
 

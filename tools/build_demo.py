@@ -91,13 +91,31 @@ def build_demo(seed=42):
                                                   (1, 'recovered'), (0, 'complete')]])
 
 
+def website_snapshot(seed=42):
+    from tools.backtest_prices import report, synthetic_rows
+
+    snapshot = build_demo(seed)
+    start = datetime(2026,1,1,tzinfo=timezone.utc)
+    final = report(synthetic_rows(start,'my'),start,'synthetic','my')['holdout']
+
+    def summary(year, peer):
+        if year['scored'] != peer['scored']:
+            raise ValueError('Backtest groups are not comparable')
+        return dict(count=peer['scored'],year_mae_cents=round(year['mae_usd']*100),
+                    peer_mae_cents=round(peer['mae_usd']*100))
+
+    snapshot['backtest'] = dict(shared=summary(final['shared']['year'],final['shared']['comparable']),
+                                all=summary(final['year'],final['fallback']))
+    return snapshot
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_bytes((json.dumps(build_demo(args.seed), sort_keys=True) + '\n').encode())
+    args.out.write_bytes((json.dumps(website_snapshot(args.seed), sort_keys=True) + '\n').encode())
 
 
 if __name__ == '__main__':

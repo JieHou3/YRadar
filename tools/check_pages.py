@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if __name__ == '__main__':
     sys.path.insert(0, str(ROOT))
 
-from tools.build_demo import build_demo
+from tools.build_demo import website_snapshot
 from tools.release_check import audit
 
 
@@ -25,7 +25,7 @@ def check(root):
     html = (root / 'index.html').read_text(encoding='utf8')
     if not all('/YRadar/' + a in html for a in assets):
         raise ValueError('Missing project base path')
-    expected = (json.dumps(build_demo(42), sort_keys=True) + '\n').encode()
+    expected = (json.dumps(website_snapshot(42), sort_keys=True) + '\n').encode()
     if (root / 'inventory.json').read_bytes() != expected:
         raise ValueError('Only the deterministic synthetic snapshot may be published')
     errors = audit(files)

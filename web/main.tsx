@@ -1,11 +1,12 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {snapshot, defaults, matches, type Filters, type Car, type Snapshot, type Signal} from './data'
+import {snapshot, defaults, matches, budgetCents, type Filters, type Car, type Snapshot, type Signal} from './data'
 import './style.css'
 
 const repo = 'https://github.com/JieHou3/YRadar'
 const usd = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})
-const money = (n:number)=>usd.format(n/100)
+const exactUsd = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
+const money = (n:number)=>(n%100?exactUsd:usd).format(n/100)
 const date = (s:string)=>s.slice(5,10).replace('-', '/')
 const label = (c:Car)=>c.year+' '+c.model
 const fee = (c:Car)=>c.inventory_type!=='used'?'Cash price only':c.transport_cents===null?'Quote pending':
@@ -17,7 +18,7 @@ function Controls({f,set}:{f:Filters,set:(f:Filters)=>void}) {
     <select value={String(f[key])} onChange={e=>set({...f,[key]:e.target.value})}>
       {options.map(o=><option key={o}>{o}</option>)}</select></label>
   const field = (key:keyof Filters,title:string)=><label>{title}
-    <input type="number" min="1" value={String(f[key])} onChange={e=>set({...f,[key]:e.target.value})}/></label>
+    <input type="number" min={key==='budget'?'0.01':'1'} step={key==='budget'?'0.01':'1'} value={String(f[key])} onChange={e=>set({...f,[key]:e.target.value})}/></label>
   const check = (key:keyof Filters,title:string)=><label className="check">
     <input type="checkbox" checked={!!f[key]} onChange={e=>set({...f,[key]:e.target.checked})}/>{title}</label>
   return <section className="filters">
@@ -84,11 +85,67 @@ function History({data,c}:{data:Snapshot,c:Car}) {
   </>
 }
 
-function Detail({c,data,go}:{c:Car,data:Snapshot,go:(id:string)=>void}) {
+function Budget({c,f}:{c:Car,f:Filters}) {
+  const shipping = c.inventory_type==='used' && f.shipping
+  const pending = shipping && c.transport_cents===null
+  const estimate = shipping && c.transport_status==='estimated'
+  const amount = c.sticker_cents + (shipping ? c.transport_cents??0 : 0)
+  const maximum=budgetCents(f)
+  if(maximum===null) return <p>Enter a positive budget with up to two decimal places.</p>
+  const gap = maximum - amount
+  const basis = pending?'before transport':estimate?'with estimated transport':
+    shipping?'with quoted transport':c.inventory_type==='used'?'on sticker only':'on cash price'
+  const status = gap<0?money(-gap)+' over budget':gap===0?'At budget':money(gap)+' under budget'
+  return <div className={'budget '+(gap<0 || pending?'caution':'')}>
+    <b>{status}</b> {basis}
+    {pending && gap>=0 && <div>Quote pending. Transport must be {money(gap)} or less to stay within budget.</div>}
+    {estimate && <div>Check the final quote before relying on this total.</div>}
+  </div>
+}
+
+function Backtest({lab}:{lab:NonNullable<Snapshot['backtest']>}) {
+  const dialog=useRef<HTMLDialogElement>(null)
+  const [all,setAll]=useState(false)
+  const sample=all?lab.all:lab.shared
+  const bars:[string,number][]=[
+    ['Model and year',sample.year_mae_cents],
+    [all?'Peers with fallback':'Comparable vehicles',sample.peer_mae_cents]
+  ]
+  const scale=Math.max(lab.all.year_mae_cents,lab.shared.year_mae_cents,lab.all.peer_mae_cents,lab.shared.peer_mae_cents,1)
+  return <>
+    <button className="link study" onClick={()=>dialog.current?.showModal()}>Explore the 90-day Model Y backtest ↗</button>
+    <dialog ref={dialog} aria-labelledby="study-title">
+      <div className="bar"><small>SYNTHETIC MODEL Y · OFFLINE TEST</small>
+        <button className="link end" onClick={()=>dialog.current?.close()}>Close</button></div>
+      <h2 id="study-title">How close were the estimates?</h2>
+      <p>A separate experiment tracks 1,800 simulated vehicles. Each day uses only earlier scans to estimate the first asking price.</p>
+      <div className="timeline"><span>60 days<br/>History</span><span>15 days<br/>Validation</span><span>15 days<br/>Holdout</span></div>
+      <h3>Final 15 days · {lab.shared.count} of {lab.all.count} cars had enough peers</h3>
+      <div className="switch">
+        <button aria-pressed={!all} onClick={()=>setAll(false)}>Shared sample</button>
+        <button aria-pressed={all} onClick={()=>setAll(true)}>All vehicles</button>
+      </div>
+      <div aria-live="polite">
+        <small>Mean absolute error · {sample.count} cars · Lower is better</small>
+        {bars.map(([title,amount])=><div className="metric" key={title}>
+          <div>{title}<b>{money(amount)}</b></div>
+          <div className="track"><div style={{width:(100*amount/scale)+'%'}}/></div>
+        </div>)}
+        <p>{all?'For the remaining '+(lab.all.count-lab.shared.count)+' cars, the fallback uses the year median, then the model median.':
+          'Both methods are scored on the same cars. Vehicles with fewer than ten peers are excluded.'}</p>
+      </div>
+      <p>Simulated prices depend on trim and mileage, favoring the peer method. These errors cannot predict accuracy on real listings.</p>
+      <a href={repo+'/blob/main/docs/backtest.md'}>Method and reproduction steps ↗</a>
+    </dialog>
+  </>
+}
+
+function Detail({c,data,go,f}:{c:Car,data:Snapshot,go:(id:string)=>void,f:Filters}) {
   const a=c.analysis, delta=a?.delta_cents??0
   return <aside className="box" id="detail">
     <small>{c.listing_id} · Observed {date(c.last_seen_utc)} UTC</small>
     <h2>{label(c)} <span>{c.trim_group} {c.drive}</span></h2>
+    <Budget c={c} f={f}/>
     {a && <div className="insight">
       <div>Sticker comparison · {money(c.sticker_cents)}</div>
       {a.median_cents ? <>
@@ -96,6 +153,7 @@ function Detail({c,data,go}:{c:Car,data:Snapshot,go:(id:string)=>void}) {
         {Math.abs(a.delta_pct!)}% difference · {a.sample_size} peers · {money(a.median_cents)} median
         <div>Middle 50% · {money(a.q25_cents!)} – {money(a.q75_cents!)}</div>
       </>:<>Only {a.sample_size} peers observed · 10 needed</>}
+      {data.backtest && <Backtest lab={data.backtest}/>}
       <details><summary>How were peers selected?</summary>
         Same model, year, trim, drive and history within 10,000 miles. One sticker per car over 30 days.
         The synthetic sample stays fixed when filters change.
@@ -176,7 +234,7 @@ function Explorer({data}:{data:Snapshot}) {
         {c.trim_group} {c.drive}<Facts c={c}/></div>)}</section>}
     <div className="grid">
       <section id="matches">
-        {cars.length===0 && <div className="box">No results. Raise your budget or reset filters.</div>}
+        {cars.length===0 && <div className="box">{budgetCents(f)===null?'Enter a positive budget with up to two decimal places.':'No results. Raise your budget or reset filters.'}</div>}
         {cars.slice(0,limit).map(c=>{
           const checked=selected.includes(c)
           const price=c.inventory_type==='used' && f.shipping && c.transport_cents!==null?total(c):money(c.sticker_cents)
@@ -196,7 +254,7 @@ function Explorer({data}:{data:Snapshot}) {
       {current && <div>
         <a className="back" href="#matches" onClick={e=>{e.preventDefault();document.getElementById('matches')?.scrollIntoView()}}>↑ Back to results</a>
         {!cars.includes(current) && <p>Peer outside current filters</p>}
-        <Detail key={current.listing_id} c={current} data={data} go={go}/>
+        <Detail key={current.listing_id} c={current} data={data} go={go} f={f}/>
       </div>}
     </div>
     <div id="replay"><Replay data={data}/></div>

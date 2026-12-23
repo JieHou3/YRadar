@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.build_demo import build_demo
+from tools.build_demo import website_snapshot
 from tools.check_pages import check
 
 
@@ -15,7 +15,7 @@ class SiteTests(unittest.TestCase):
             for suffix in ['css', 'js']:
                 (root / f'assets/index-demo.{suffix}').touch()
             (root / 'index.html').write_text('/YRadar/assets/index-demo.js /YRadar/assets/index-demo.css')
-            data = build_demo()
+            data = website_snapshot()
             target = root / 'inventory.json'
             target.write_bytes((json.dumps(data, sort_keys=True) + '\n').encode())
             self.assertLess(check(root), 1_000_000)

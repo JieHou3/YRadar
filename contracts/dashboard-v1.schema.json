@@ -359,6 +359,62 @@
           }
         }
       }
+    },
+    "backtest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shared",
+        "all"
+      ],
+      "properties": {
+        "shared": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "year_mae_cents",
+            "peer_mae_cents"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "year_mae_cents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "peer_mae_cents": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "all": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "year_mae_cents",
+            "peer_mae_cents"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "year_mae_cents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "peer_mae_cents": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
     }
   }
 }

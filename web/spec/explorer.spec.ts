@@ -9,6 +9,26 @@ test('desktop filter parity', async ({request})=>{
     expect(listings.filter((c:Car)=>matches(c,filters)).map((c:Car)=>c.listing_id)).toEqual(ids)
 })
 
+test('pending quote respects every cent of the remaining budget', async ({page})=>{
+  await page.goto('./')
+  await page.getByLabel('Max price').fill('26700.60')
+  await page.evaluate(()=>location.hash='DEMO-021')
+  await expect(page.locator('.budget')).toContainText('Transport must be $0.60 or less')
+  await page.getByLabel('Max price').fill('26699.99')
+  await expect(page.getByLabel('Compare DEMO-021')).toHaveCount(0)
+})
+
+test('reject an impossible sample count', async ({page})=>{
+  await page.route('**/inventory.json',async route=>{
+    const response=await route.fetch()
+    const json=await response.json()
+    json.backtest.shared.count=json.backtest.all.count+1
+    await route.fulfill({json})
+  })
+  await page.goto('./')
+  await expect(page.getByText('Load failed · Retry')).toBeVisible()
+})
+
 test('retry a broken snapshot', async ({page})=>{
   await page.route('**/inventory.json',async route=>{
     const response=await route.fetch()
@@ -34,11 +54,26 @@ for (const width of [390,768,1440]) {
     await page.goto('./')
     await expect(page.getByText('$1,600 below median')).toBeVisible()
     await expect(page.locator('aside')).toContainText('Confirmed · Listing')
+    await expect(page.locator('.budget')).toContainText('$6,300 under budget with quoted transport')
+    await page.getByRole('button',{name:/Explore the 90-day/}).click()
+    const dialog=page.getByRole('dialog')
+    await expect(dialog).toContainText('285 of 300')
+    await expect(dialog).toContainText('$874.57')
+    await dialog.getByText('All vehicles').click()
+    await expect(dialog).toContainText('$926.74')
+    await expect(dialog).toContainText('remaining 15 cars')
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
     await page.getByLabel('Max price').fill('31700')
+    await expect(page.locator('.budget')).toContainText('At budget')
     await expect(page.locator('.active')).toContainText('$31,700')
     await page.getByLabel('Max price').fill('31699')
     await expect(page.getByLabel('Compare DEMO-000')).toHaveCount(0)
     await page.getByText('Reset filters').click()
+    await page.getByLabel('Include transport').uncheck()
+    await expect(page.locator('.budget')).toContainText('$6,800 under budget on sticker only')
+    await page.getByLabel('Include transport').check()
     await page.getByLabel('Compare DEMO-000').check()
     await page.getByLabel('Compare DEMO-001').check()
     await page.getByRole('button',{name:'Compare (2/3)'}).click()

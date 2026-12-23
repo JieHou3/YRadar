@@ -121,6 +121,8 @@ See [Filters and evidence](docs/filters.md) for the decision table.
 
 For the storage, partial-scan, evidence, and notification design, see [Architecture](docs/architecture.md).
 
+[Alert reliability, replay results and batch timing](docs/reliability.md)
+
 ## How inventory history affects desktop performance
 
 The desktop uses Tkinter to show current matches. SQLite keeps older listings and pending Telegram alerts across restarts. As history grows, the list still needs only the active cars, sorted by price. The benchmark runs that same SQL against synthetic history and lets you change how many cars are still active. A second experiment measures the cost of saving 100 VIN updates one transaction at a time. [Measurements, query plans and reproduction commands](docs/sqlite-benchmark.md)

@@ -206,10 +206,10 @@ def run_scan(fetcher, on_fetch_done=None):
     scope = 'new' if BUYER_SEARCH and BUYER_SEARCH.watches_new else 'used'
     try:
         with scan_session(database.DB_PATH, TESLA_MODELS, scope) as run_id:
-            ok = _run_scan(fetcher, on_fetch_done, run_id)
+            ok, processed = _run_scan(fetcher, on_fetch_done, run_id)
             reports = getattr(fetcher, 'last_scan_report', None)
             finish_scan(database.DB_PATH, run_id, TESLA_MODELS,
-                        reports if isinstance(reports, dict) else {}, ok,
+                        reports if processed and isinstance(reports, dict) else {}, ok,
                         getattr(fetcher, 'last_fail_reason', None))
             return ok
     except ScanBusy:
@@ -240,7 +240,7 @@ def _run_scan(fetcher, on_fetch_done, run_id):
         if on_fetch_done:
             on_fetch_done(False)
         print("-" * 50)
-        return False
+        return False, False
 
     print(f"[{label}] fetch done in {time.monotonic() - t0:.0f}s, {len(vehicles)} candidates.")
     if on_fetch_done:
@@ -366,8 +366,8 @@ def _run_scan(fetcher, on_fetch_done, run_id):
             print(f"[{label}] Delivered {sent} queued alerts.")
 
     except Exception as e:
-        print(f"[{label}] process error: {e}")
-        fetch_ok = False
+        print(f"[{label}] process error: {type(e).__name__}")
+        return False, False
 
     print(
         f"[{label}] done in {time.monotonic() - t0:.0f}s | "
@@ -376,7 +376,7 @@ def _run_scan(fetcher, on_fetch_done, run_id):
         f"sold alerts {counters['sold']}"
     )
     print("-" * 50)
-    return fetch_ok
+    return fetch_ok, True
 
 
 def run_loop(stop_event=None):

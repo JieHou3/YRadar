@@ -1,6 +1,8 @@
 """YRadar desktop search and live inventory monitor."""
 import json
 import os
+from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 import queue
 import sqlite3
@@ -32,6 +34,40 @@ def worker():
 
     threading.Thread(target=listen, daemon=True).start()
     run_loop(stopped)
+
+
+def freshness(search, now):
+    path = LOCAL / search.state_key() / 'vehicles.db'
+    models = {'Both models': ['my', 'm3'], 'Model Y': ['my'], 'Model 3': ['m3']}[search.model]
+    scope = 'new' if search.watches_new else 'used'
+    if not path.is_file():
+        return 'Waiting for scan history'
+    try:
+        with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=0.05)) as db:
+            rows = db.execute("""SELECT model,
+                MAX(CASE WHEN coverage IN ('complete','confirmed empty') THEN finished_utc END),
+                MAX(CASE WHEN coverage LIKE 'budget-limited%' THEN finished_utc END) FROM scan_runs
+                WHERE scope=? AND status='success'
+                GROUP BY model""", (scope,))
+            stamps = {code:(complete, limited) for code,complete,limited in rows}
+        labels = []
+        for code in models:
+            name = 'Model Y' if code == 'my' else 'Model 3'
+            complete, limited = stamps.get(code, (None, None))
+            if limited and (not complete or limited > complete):
+                name += ' (budget limited)'
+            if not complete:
+                labels.append(f'{name} awaiting complete scan')
+                continue
+            age = (now - datetime.fromisoformat(complete)).total_seconds()
+            if age < 0:
+                labels.append(f'{name} check clock')
+                continue
+            stale = 'STALE ' if age > 120 * search.interval else ''
+            labels.append(f'{name} {stale}{int(age // 60)}m ago')
+        return 'Last complete scan · ' + ' · '.join(labels)
+    except (sqlite3.Error, ValueError, TypeError):
+        return 'Scan history unavailable'
 
 
 def read_listings(search):
@@ -236,8 +272,20 @@ def app():
     link.pack(anchor='w', pady=7)
     table.bind('<<TreeviewSelect>>', selected)
 
+    scan_age = tk.StringVar()
+    ttk.Label(listings, textvariable=scan_age, foreground='#364b62', wraplength=560).pack(
+        anchor='w', before=table_frame)
+
+    def update_age():
+        scan_age.set('' if preview else freshness(active, datetime.now(timezone.utc)))
+
+    def age_timer():
+        update_age()
+        window.after(30000, age_timer)
+
     def refresh():
         nonlocal rows
+        update_age()
         try:
             if preview:
                 source = DEMO_VEHICLES
@@ -427,6 +475,7 @@ def app():
     stop_btn.pack(fill='x', pady=2)
     window.protocol('WM_DELETE_WINDOW', close)
     refresh()
+    age_timer()
     poll()
     return window
 

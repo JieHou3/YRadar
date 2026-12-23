@@ -34,6 +34,17 @@ class MonitorTests(unittest.TestCase):
             setattr(fetcher, name, set())
         return fetcher
 
+    def test_write_failure_invalidates_complete_fetch(self):
+        import sqlite3
+        from fetchers.coverage import ScanReport
+        fetcher = self.fetcher([dict(demo.DEMO_VEHICLES[0])])
+        fetcher.last_scan_report = {'my': ScanReport('used', 'complete')}
+        with patch.object(monitor, 'TESLA_MODELS', ('my',)), patch.object(
+                monitor, 'is_new_or_price_dropped', side_effect=sqlite3.OperationalError('disk full')):
+            self.assertFalse(monitor.run_scan(fetcher))
+        with contextlib.closing(sqlite3.connect(database.DB_PATH)) as db:
+            self.assertEqual(db.execute('SELECT status FROM scan_runs').fetchone(), ('failed',))
+
     def test_incomplete_scan_does_not_delist(self):
         v = dict(demo.DEMO_VEHICLES[0])
         database.is_new_or_price_dropped(v)

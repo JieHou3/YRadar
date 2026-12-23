@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- [Try the interactive inventory explorer](https://jiehou3.github.io/YRadar/) with 300 synthetic listings, hardware evidence, price history, comparison and simulated alerts.
+- Added a 30-day used listing comparison, quote-state tracking and per-model scan freshness in the desktop monitor.
+- Added reproducible [SQLite and alert experiments](docs/reliability.md), private daily export and a [local AWS SAM lab](docs/cloud.md).
+- [在线演示](https://jiehou3.github.io/YRadar/) 提供 300 条合成车源，支持配置证据、价格轨迹、多车比较与提醒回放。
+- 桌面监控新增 30 天同类车比价、运费报价状态和分车型扫描时间。新增数据库与提醒回放实验、本机按日导出和本地 AWS SAM 实验。
+
 - Added an opt-in experimental New & Demo inventory mode for Model Y and Model 3. It tracks new matches and cash-price drops and distinguishes a confirmed empty snapshot from a failed scan.
 - 新增 Model Y 和 Model 3 新车与演示车实验模式，支持新出现车源与现金价降价提醒，并区分零库存与扫描失败。
 

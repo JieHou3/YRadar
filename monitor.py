@@ -1,5 +1,7 @@
 """YRadar main loop: Tesla official used inventory only."""
 import time
+import database
+from inventory_history import ScanBusy, finish_scan, scan_session
 import argparse
 import sys
 import datetime
@@ -200,6 +202,23 @@ def _print_skip_console(prefix, vehicle, status, old_price=None):
 
 
 def run_scan(fetcher, on_fetch_done=None):
+    scope = 'new' if BUYER_SEARCH and BUYER_SEARCH.watches_new else 'used'
+    try:
+        with scan_session(database.DB_PATH, TESLA_MODELS, scope) as run_id:
+            ok = _run_scan(fetcher, on_fetch_done)
+            reports = getattr(fetcher, 'last_scan_report', None)
+            finish_scan(database.DB_PATH, run_id, TESLA_MODELS,
+                        reports if isinstance(reports, dict) else {}, ok,
+                        getattr(fetcher, 'last_fail_reason', None))
+            return ok
+    except ScanBusy:
+        print('[sys] Another scan is already active for this search.')
+        if on_fetch_done:
+            on_fetch_done(False)
+        return False
+
+
+def _run_scan(fetcher, on_fetch_done=None):
     source_name = 'Tesla Official'
     label = 'Tesla official'
     print("\n" + "-" * 50)

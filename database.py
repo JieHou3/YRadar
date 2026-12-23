@@ -1,4 +1,5 @@
 import sqlite3
+from inventory_history import init_history
 import datetime
 import json
 from config import DB_PATH, RELIST_NOTIFY_MIN_HOURS
@@ -7,6 +8,7 @@ from config import TESLA_SOLD_MISS_COUNT, TESLA_SOLD_MISS_MIN_HOURS
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
+    init_history(cursor)
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS vehicles (
             vin TEXT PRIMARY KEY,

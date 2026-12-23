@@ -1,6 +1,7 @@
 """Audit and optionally ZIP the explicit public file set, never the parent project."""
 from pathlib import Path
 import argparse
+import os
 import re
 import zipfile
 
@@ -24,15 +25,32 @@ PATTERNS = {
 }
 
 
+WEB = {'web/' + name for name in (
+    'vite.config.ts',
+    'package.json', 'package-lock.json', 'tsconfig.json', 'playwright.config.ts',
+    'index.html', 'main.tsx', 'style.css', 'data.ts', 'spec/explorer.spec.ts',
+)}
+
+
+def sources():
+    for root, dirs, names in os.walk(ROOT):
+        dirs[:] = [name for name in dirs if name not in {
+            '.git', '__pycache__', '.venv', 'venv', 'dist', '.tools-tmp', '.yradar-local',
+            'node_modules', 'public', 'test-results', 'playwright-report',
+        } and not (Path(root) / name).is_symlink()]
+        for name in names:
+            yield Path(root) / name
+
+
 def public_files():
     files = []
-    for path in ROOT.rglob('*'):
+    for path in sources():
         if not path.is_file() or path.is_symlink():
             continue
         relative = path.relative_to(ROOT)
-        if any(part in {'.git', '__pycache__', '.venv', 'venv', 'dist', '.tools-tmp'} for part in relative.parts):
-            continue
-        if len(relative.parts) == 1 and path.name in ROOT_FILES:
+        if relative.as_posix() in WEB:
+            files.append(path)
+        elif len(relative.parts) == 1 and path.name in ROOT_FILES:
             files.append(path)
         elif relative.as_posix() in {'assets/desktop-preview.png', 'contracts/dashboard-v1.schema.json'}:
             files.append(path)

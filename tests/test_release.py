@@ -16,6 +16,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn('assets/headlight_low_beam.png', names)
         self.assertFalse(any('.git/' in p or 'scratch/' in p for p in names))
 
+    def test_web_allowlist(self):
+        names = {p.relative_to(release_check.ROOT).as_posix() for p in release_check.public_files()}
+        self.assertEqual({name for name in names if name.startswith('web/')}, release_check.WEB)
+        self.assertNotIn('web/public/inventory.json', names)
+
     def test_nonempty_credentials_in_example_are_rejected(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent) as tmp:
             root = Path(tmp)

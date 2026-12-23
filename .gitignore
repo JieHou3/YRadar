@@ -30,3 +30,7 @@ assets/headlight_low_beam.png
 assets/headlight_high_beam.png
 
 .yradar-local/
+web/node_modules/
+web/public/
+web/test-results/
+web/playwright-report/

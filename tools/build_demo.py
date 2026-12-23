@@ -50,9 +50,9 @@ def build_demo(seed=42):
                                    sticker_cents=price))
         listings.append(dict(
             listing_id=key, inventory_type=kind, model=model, year=year,
-            trim_group='Long Range', drive='AWD', mileage_mi=32100 if not i else mileage,
+            trim_group='Long Range', drive='AWD' if cohort or i % 4 else 'RWD', mileage_mi=32100 if not i else mileage,
             interior='White' if i % 2 == 0 else 'Black',
-            history='clean' if kind == 'used' else 'unknown',
+            history=('clean' if cohort or i % 7 else 'repaired') if kind == 'used' else 'unknown',
             sticker_cents=price, transport_cents=fee,
             transport_status='unknown' if fee is None else 'quoted',
             last_seen_utc=timestamp(0), evidence='mixed_production' if year == 2023

@@ -256,6 +256,8 @@ def build_notification_text(vehicle, status_type='new', old_price=None, matcher=
         title = f"🔔 <b>Inventory update</b>{tail}"
         price_text = f"• Price: {_price_html(vehicle)}"
 
+    if vehicle.get('comparison') and status_type != 'sold':
+        price_text += f"\n• {_e(vehicle['comparison'])}"
     stage = vehicle.get('budget_stage')
     if stage == 'pending':
         price_text += '\n• Budget pending a transport quote'

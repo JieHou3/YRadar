@@ -22,6 +22,12 @@ Its private predecessor helped the author buy a car they wanted. This public pac
 
 ![Scan Tesla used inventory, analyze each listing, then send change alerts. An incomplete scan preserves existing listings and retries.](assets/flow-overview.svg)
 
+## Is a used listing priced below its peers?
+
+The desktop watch compares sticker prices across the last 30 days of your saved search. Each other vehicle counts once, at its latest eligible observation. A relist does not create another vote. Peers match model, year, trim, drive and reported history within 10,000 miles. Unknown history stays separate. Search limits and budget caps can skew the sample. Some cars may have left inventory. Midyear hardware changes may be missing from trim labels.
+
+With 10 peers, the app and Telegram alerts show the difference from the median. The analysis also computes interpolated quartiles and, at 30 peers, the share strictly cheaper. In the synthetic example, $31,200 is $1,600 (4.9%) below the $32,800 median of 18 peers. A $500 quote brings the budget total to $31,700. This statistic describes asking prices only. It cannot predict a sale price. Alerts use prior successful scans and still work when analysis is unavailable.
+
 ## Desktop app
 
 ![YRadar desktop showing search criteria, two fictional matches and Model Y hardware evidence](assets/desktop-preview.png)

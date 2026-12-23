@@ -4,6 +4,12 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import random
+import sys
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from deal_analyzer import analyze_listing, observation_groups
 
 AS_OF = datetime(2026, 6, 30, 12, tzinfo=timezone.utc)
 
@@ -26,7 +32,7 @@ def build_demo(seed=42):
         if cohort:
             price = 3120000 if not i else 3280000 + (2 * i - 19) * 5000
         fee = 50000 if cohort else rng.choice([None, 0, 50000, 100000])
-        mileage = rng.randrange(22000, 41000) if cohort else rng.randrange(10000, 75000)
+        mileage = rng.randrange(22100, 41000) if cohort else rng.randrange(10000, 75000)
         if kind != 'used':
             fee = None
             year = 2026
@@ -50,7 +56,12 @@ def build_demo(seed=42):
             sticker_cents=price, transport_cents=fee,
             transport_status='unknown' if fee is None else 'quoted',
             last_seen_utc=timestamp(0), evidence='mixed_production' if year == 2023
-            and model == 'Model Y' else 'unknown', analysis=None, analysis_reason='pending'))
+            and model == 'Model Y' else 'unknown', analysis=None, analysis_reason='not_applicable'))
+    groups = observation_groups(listings, AS_OF)
+    for listing in listings:
+        if listing['inventory_type'] == 'used':
+            analysis = analyze_listing(listing, groups, AS_OF, 'Synthetic US sample')
+            listing.update(analysis=analysis, analysis_reason=analysis['reason'])
     return dict(schema_version=1, source='synthetic', as_of_utc=timestamp(0),
                 scope='Synthetic US sample', listings=listings,
                 events=sorted(events, key=lambda e: e['at_utc']),

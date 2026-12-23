@@ -9,7 +9,7 @@ ROOT_FILES = {
     'README.md', 'README.zh-CN.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
     'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', '.env.example', '.gitignore',
     'requirements.txt', 'config.py', 'database.py', 'monitor.py', 'notifier.py',
-    'inventory_history.py', 'geo.py', 'city_coordinates.py', 'vin_hw.py', 'vehicle_tiers.py',
+    'inventory_history.py', 'deal_analyzer.py', 'geo.py', 'city_coordinates.py', 'vin_hw.py', 'vehicle_tiers.py',
     'warmup_tesla.py', 'warmup.bat', 'start.bat', 'start.sh', 'demo.py', 'desktop.py', 'buyer_search.py', 'desktop.bat',
 }
 DIRECTORIES = {'docs': {'.md'}, 'tests': {'.py'}, 'fetchers': {'.py'},

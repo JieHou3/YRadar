@@ -130,11 +130,98 @@
             ]
           },
           "analysis": {
-            "type": "null"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "method_version": {
+                    "const": 1
+                  },
+                  "scope": {
+                    "const": "Synthetic US sample"
+                  },
+                  "as_of_utc": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "Z$"
+                  },
+                  "sample_size": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "comparable_ids": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^DEMO-[0-9]{3}$"
+                    }
+                  },
+                  "reason": {
+                    "enum": [
+                      "observed",
+                      "insufficient_sample",
+                      "missing_evidence"
+                    ]
+                  },
+                  "median_cents": {
+                    "type": "integer"
+                  },
+                  "q25_cents": {
+                    "type": "integer"
+                  },
+                  "q75_cents": {
+                    "type": "integer"
+                  },
+                  "delta_cents": {
+                    "type": "integer"
+                  },
+                  "delta_pct": {
+                    "type": "number"
+                  },
+                  "percent_cheaper": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "method_version",
+                  "scope",
+                  "as_of_utc",
+                  "sample_size",
+                  "comparable_ids",
+                  "reason"
+                ],
+                "if": {
+                  "properties": {
+                    "reason": {
+                      "const": "observed"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "median_cents",
+                    "q25_cents",
+                    "q75_cents",
+                    "delta_cents",
+                    "delta_pct"
+                  ]
+                }
+              }
+            ]
           },
           "analysis_reason": {
             "enum": [
-              "pending"
+              "observed",
+              "insufficient_sample",
+              "missing_evidence",
+              "not_applicable"
             ]
           }
         }

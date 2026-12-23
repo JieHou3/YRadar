@@ -58,6 +58,7 @@ def init_history(cursor):
             PRIMARY KEY (run_id, listing_key)
         )
     """)
+    cursor.execute('CREATE INDEX IF NOT EXISTS observation_lookup ON observations(listing_key, observed_utc)')
     cursor.execute("""CREATE INDEX IF NOT EXISTS observations_by_date
                       ON observations(observed_utc)""")
 

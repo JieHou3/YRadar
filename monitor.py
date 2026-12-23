@@ -1,6 +1,7 @@
 """YRadar main loop: Tesla official used inventory only."""
 import time
 import database
+from deal_analyzer import annotate
 from inventory_history import ScanBusy, finish_scan, scan_session
 import argparse
 import sys
@@ -244,6 +245,9 @@ def _run_scan(fetcher, on_fetch_done, run_id):
     print(f"[{label}] fetch done in {time.monotonic() - t0:.0f}s, {len(vehicles)} candidates.")
     if on_fetch_done:
         on_fetch_done(fetch_ok)
+
+    if vehicles and BUYER_SEARCH and not BUYER_SEARCH.watches_new:
+        annotate(vehicles, database.DB_PATH)
 
     try:
         for v in vehicles:

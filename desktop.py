@@ -10,6 +10,7 @@ import threading
 import webbrowser
 from urllib.parse import urlsplit
 
+from deal_analyzer import annotate
 from buyer_search import BuyerSearch, NEW_INVENTORY
 
 ROOT = Path(__file__).resolve().parent
@@ -40,10 +41,13 @@ def read_listings(search):
     conn = sqlite3.connect(db.as_uri() + '?mode=ro', uri=True, timeout=0.25)
     try:
         conn.row_factory = sqlite3.Row
-        return [dict(row) for row in conn.execute(
+        rows = [dict(row) for row in conn.execute(
             'SELECT * FROM vehicles WHERE is_active = 1 ORDER BY price')]
     finally:
         conn.close()
+    if rows and not search.watches_new:
+        annotate(rows, db)
+    return rows
 
 
 def app():
@@ -212,6 +216,7 @@ def app():
             return
         details.set('\n'.join([
             f"{v['year']} {v['model']}  ·  {v.get('trim') or 'Trim unknown'}",
+            *([v['comparison']] if v.get('comparison') else []),
             f"Sticker + transport: {total}  ·  {v.get('transport_fee_source') or 'unknown source'}",
             f"{v.get('dealer_address') or 'Location unknown'}  ·  {miles}",
             f"Interior: {v.get('color_int') or 'unknown'}  ·  Wheels: {v.get('wheel_inches') or '?'} in  ·  Seats: {v.get('seat_count') or '?'}",

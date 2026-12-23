@@ -77,6 +77,15 @@ class BuyerSearch:
             return self.allow_unknown
         return price + fee <= self.budget
 
+    def budget_stage(self, vehicle):
+        if not self.include_fee:
+            return 'sticker'
+        if vehicle.get('transport_fee') is None:
+            return 'pending'
+        if vehicle.get('transport_fee_status') == 'estimated':
+            return 'estimated'
+        return 'quoted'
+
     def encoded(self):
         return json.dumps(asdict(self), sort_keys=True)
 

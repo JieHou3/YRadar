@@ -256,6 +256,13 @@ def build_notification_text(vehicle, status_type='new', old_price=None, matcher=
         title = f"🔔 <b>Inventory update</b>{tail}"
         price_text = f"• Price: {_price_html(vehicle)}"
 
+    stage = vehicle.get('budget_stage')
+    if stage == 'pending':
+        price_text += '\n• Budget pending a transport quote'
+    elif stage in ('estimated', 'quoted') and vehicle.get('transport_fee') is not None:
+        total = price + vehicle['transport_fee']
+        label = 'Estimated total' if stage == 'estimated' else 'Total with quoted transport'
+        price_text += f'\n• {label}: $' + format(total, ',.2f')
     title = bold_keywords_html(title, tier)
     if tier == 'favorite' and is_white_interior(color_int) and 'White Interior' not in vehicle_title:
         vehicle_title = bold_keywords_html(f"{vehicle_title} / White Interior", tier)

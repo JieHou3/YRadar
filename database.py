@@ -33,6 +33,7 @@ def init_db():
     columns = [col[1] for col in cursor.fetchall()]
 
     migrations = {
+        'quoted_match': 'ALTER TABLE vehicles ADD COLUMN quoted_match INTEGER',
         'inventory_kind': 'ALTER TABLE vehicles ADD COLUMN inventory_kind TEXT',
         'is_active': "ALTER TABLE vehicles ADD COLUMN is_active INTEGER DEFAULT 1",
         'sold_at': "ALTER TABLE vehicles ADD COLUMN sold_at TIMESTAMP",
@@ -168,6 +169,9 @@ def is_new_or_price_dropped(vehicle, queue_alert=False, match_rule=None, run_id=
         ).fetchone():
             return False, None, None
         result = _write_vehicle(cursor, vehicle, queue_alert, match_rule)
+        if vehicle.get('budget_stage') == 'quoted':
+            cursor.execute('UPDATE vehicles SET quoted_match=? WHERE vin=?',
+                           (int(queue_alert), vehicle['vin']))
         if run_id:
             record_observation(cursor, run_id, vehicle)
         return result
@@ -206,10 +210,21 @@ def _write_vehicle(cursor, vehicle, queue_alert, match_rule):
 
     old_price, was_active, sold_at = row
     newly_matches = False
-    if match_rule and queue_alert and was_active and price >= old_price:
+    first_quote = False
+    if match_rule and queue_alert:
         cursor.execute("SELECT * FROM vehicles WHERE vin = ?", (vin,))
         fields = [column[0] for column in cursor.description]
-        newly_matches = not match_rule(dict(zip(fields, cursor.fetchone())))
+        previous = dict(zip(fields, cursor.fetchone()))
+        previous_match = match_rule(previous)
+        previously_quoted = previous.get('quoted_match')
+        if previously_quoted is None:
+            previously_quoted = previous_match and previous.get('transport_fee_status') == 'known'
+        if vehicle.get('budget_stage') == 'quoted':
+            first_quote = not previously_quoted
+            newly_matches = first_quote
+        else:
+            newly_matches = not previous_match
+        newly_matches = newly_matches and price >= old_price
     if not was_active:
         # Was marked gone, now back: restore in-stock first (keep first_seen)
         cursor.execute("""
@@ -229,14 +244,19 @@ def _write_vehicle(cursor, vehicle, queue_alert, match_rule):
         _update_vehicle_details(cursor, vin, vehicle)
 
         # Offline duration: past the threshold → real relist + notify; else silent restore (anti-jitter)
-        if not sold_at:
-            # Missing sold_at (legacy row): cannot measure offline time → silent restore
+        def silent_restore():
+            if first_quote:
+                _enqueue_alert_cursor(cursor, vehicle, 'match', old_price, now)
+                return True, 'match', old_price
             return False, None, None
+
+        if not sold_at:
+            return silent_restore()
         try:
             sold_dt = datetime.datetime.strptime(sold_at, '%Y-%m-%d %H:%M:%S')
             off_hours = (datetime.datetime.now() - sold_dt).total_seconds() / 3600
-        except Exception:
-            return False, None, None
+        except (ValueError, TypeError):
+            return silent_restore()
 
         if off_hours >= RELIST_NOTIFY_MIN_HOURS:
             cursor.execute(
@@ -250,7 +270,7 @@ def _write_vehicle(cursor, vehicle, queue_alert, match_rule):
                 _enqueue_alert_cursor(cursor, vehicle, 'relist', old_price, now)
             return True, "relist", old_price
 
-        return False, None, None
+        return silent_restore()
 
     cursor.execute("""
         UPDATE vehicles

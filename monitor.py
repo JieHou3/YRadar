@@ -258,6 +258,8 @@ def _run_scan(fetcher, on_fetch_done, run_id):
             v['chain_warning'] = False
             active_vins.add(v['vin'])
             eligible = _should_realtime_push(v)
+            if BUYER_SEARCH and BUYER_SEARCH.include_fee:
+                v['budget_stage'] = BUYER_SEARCH.budget_stage(v)
             if not BUYER_SEARCH or eligible:
                 counters['matched'] += 1
             should_notify, status, old_price = is_new_or_price_dropped(
